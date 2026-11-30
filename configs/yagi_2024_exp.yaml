@@ -1,0 +1,77 @@
+# 2024年第11号超强台风“摩羯”（Yagi）南海快速增强实验主配置
+
+experiment:
+  name: "yagi_2024_scs_ri"
+  storm_id_cma: "2411"
+  storm_name: "Yagi (摩羯)"
+  # 聚焦南海北部快速增强窗口：2024-09-03 12Z 至 2024-09-06 12Z
+  init_times_utc:
+    - "2024-09-02T12:00:00Z"  # RI 启动前约 24-36h
+    - "2024-09-03T00:00:00Z"  # RI 启动前约 12-24h
+    - "2024-09-03T12:00:00Z"  # RI 启动初期
+  lead_time_hours: 120
+  dt_hours: 6
+  ensemble_size: 32
+  fgn_base_seed: 20240911     # 控制组与反事实干预组共享固定随机种子以实现逐成员配对
+
+domain_crop:
+  # 云端推理完成后立即裁剪保留该子区域，将单批次数据体积压缩至百 MB 量级
+  lat_min: 5.0
+  lat_max: 35.0
+  lon_min: 105.0
+  lon_max: 135.0
+
+levels_hpa:
+  - 1000
+  - 925
+  - 850
+  - 700
+  - 600
+  - 500
+  - 400
+  - 300
+  - 250
+  - 200
+  - 150
+  - 100
+  - 50
+
+ri_criteria:
+  # 标准定义：24h 近中心最大持续风速增长 >= 30 kt (15.43 m/s)
+  # 针对 0.25° 网格平滑效应，同步统计 24h 海平面最低气压加深率与 850 hPa 内核切向风速增量
+  delta_vmax_24h_ms: 15.43
+  delta_mslp_24h_hpa: -20.0
+  inner_core_radius_km: 200.0
+  env_shear_annulus_km: [200.0, 800.0]
+
+interventions:
+  moisture_reduction:
+    description: "台风内核及外围水汽输送带（850-500 hPa）平滑高斯窗比湿下调实验"
+    levels_hpa: [850, 700, 600, 500]
+    gaussian_sigma_km: 350.0
+    relative_scale: -0.20
+  vertical_wind_shear:
+    description: "环境背景场高低层（200-850 hPa）平滑风切变增量实验"
+    shear_increase_ms: 5.0
+    taper_radius_km: 1200.0
+
+offshore_wind_sites:
+  # 必答问题③行业交叉：琼州海峡与粤西近海风电场代表坐标（用于 100m 轮毂风速超越概率评估）
+  wenchang_offshore:
+    label: "海南文昌近海风电示范区"
+    lat: 19.65
+    lon: 111.15
+    cut_out_wind_ms: 25.0
+    extreme_design_wind_ms: 50.0
+  xuwen_offshore:
+    label: "广东湛江徐闻近海风电场"
+    lat: 20.35
+    lon: 110.55
+    cut_out_wind_ms: 25.0
+    extreme_design_wind_ms: 50.0
+  yangjiang_offshore:
+    label: "广东阳江近海风电基地"
+    lat: 21.45
+    lon: 111.85
+    cut_out_wind_ms: 25.0
+    extreme_design_wind_ms: 50.0

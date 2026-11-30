@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "weathernext-ri"
+version = "0.1.0"
+description = "现代天气学+AI大作业：基于 WeatherNext 2 集合分岔与初值反事实干预的台风快速增强诊断与预测"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "pandas>=2.2",
+    "xarray>=2024.2",
+    "netCDF4>=1.6",
+    "pyyaml>=6.0",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+geo = [
+    "cartopy>=0.22",
+    "zarr>=2.17",
+    "fsspec>=2024.2",
+    "gcsfs>=2024.2",
+]
+causal = [
+    "scikit-learn>=1.4",
+    "statsmodels>=0.14",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.4",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
