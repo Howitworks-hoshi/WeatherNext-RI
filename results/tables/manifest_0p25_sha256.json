@@ -1,0 +1,72 @@
+{
+  "era5_yagi_20240902_20240908_scs0p25.nc": {
+    "bytes": 93627132,
+    "mb": 89.29,
+    "sha256": "cc3b571aff0da18c38aa34e9761fc4742af1d981dbbe8efd3735008a369f6ef6"
+  },
+  "ibtracs_yagi_2024.csv": {
+    "bytes": 7395,
+    "mb": 0.01,
+    "sha256": "3f6f6078021e5a6059e6c2582b0688be5843bc35938a80b18a232e3eede0f9b7"
+  },
+  "wnc_ctrl_init20240903T00Z_ens32_scs.nc": {
+    "bytes": 2654529381,
+    "mb": 2531.56,
+    "sha256": "d17e7d17f7ba7160ef01fba7f1d2727d3f1ae5f0dd0e646711156d270c46c7b0"
+  },
+  "wnc_ctrl_init20240903T00Z_ens32_tracks.csv": {
+    "bytes": 318942,
+    "mb": 0.3,
+    "sha256": "8453eb58d60063ce67940b9eb4a34d373b2604a52651e34875ec40402dfb33e7"
+  },
+  "wnc_dry20_init20240903T00Z_ens32_scs.nc": {
+    "bytes": 2653803398,
+    "mb": 2530.86,
+    "sha256": "360fe1d66f95388b9c26939933e5686e9ed84d7f870ca4215a928c269c2d0094"
+  },
+  "wnc_dry20_init20240903T00Z_ens32_tracks.csv": {
+    "bytes": 332604,
+    "mb": 0.32,
+    "sha256": "6391764a2f9a505581b263d9bdbb060cf98ce9072385e974c1193f7b0c5589d5"
+  },
+  "wnc_shear5_init20240903T00Z_ens32_scs.nc": {
+    "bytes": 2654393841,
+    "mb": 2531.43,
+    "sha256": "f0f58d1ad0d09bd4be9609871b8cc80bb249a63ac78197cdba23f3d551bd9dc0"
+  },
+  "wnc_shear5_init20240903T00Z_ens32_tracks.csv": {
+    "bytes": 326614,
+    "mb": 0.31,
+    "sha256": "f2f4c227b717e5a0ef30acad0abfd57a8cb2384c40209e9b701124d2f48db586"
+  },
+  "wnc_ctrl_init20240902T12Z_ens32_scs.nc": {
+    "bytes": 2656033292,
+    "mb": 2532.99,
+    "sha256": "e67e4ff9279b04c99dbd6005ef6879681b7d4ac7eaaffc61460f9fab9a0ed83f"
+  },
+  "wnc_ctrl_init20240902T12Z_ens32_tracks.csv": {
+    "bytes": 307416,
+    "mb": 0.29,
+    "sha256": "44ed5211a2ee1185dee81e1c14c77c91a5d34d91ff135861937d2039a136ceb1"
+  },
+  "wnc_ctrl_init20240903T12Z_ens32_scs.nc": {
+    "bytes": 2654040633,
+    "mb": 2531.09,
+    "sha256": "ac3aaadc74482c384046afc91a2b8cbc44bd26b9253dfb81f53e96b4d1639e1c"
+  },
+  "wnc_ctrl_init20240903T12Z_ens32_tracks.csv": {
+    "bytes": 319283,
+    "mb": 0.3,
+    "sha256": "69ae86a289b3cfc8bfac69823b64f4815939b26aaa405d325b5cd3af6cf3e419"
+  },
+  "wn2_ctrl_init20240903T00Z_ens32_scs.nc": {
+    "bytes": 2720699513,
+    "mb": 2594.66,
+    "sha256": "98412a309b46842a763ab9665e0dca8602a422ba5c044cb9de658347423140fa"
+  },
+  "wn2_ctrl_init20240903T00Z_ens32_tracks.csv": {
+    "bytes": 314093,
+    "mb": 0.3,
+    "sha256": "516325058808360289e14ef9abcf913ac7e200ff939baef88e10bad8242c6731"
+  }
+}

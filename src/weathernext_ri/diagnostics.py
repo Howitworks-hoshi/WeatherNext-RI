@@ -116,3 +116,120 @@ def deep_layer_wind_shear(
     dv = v_200 - v_850
     mag = np.hypot(du, dv)
     return du, dv, mag
+
+
+def great_circle_distance_km(
+    lat_deg: np.ndarray | float,
+    lon_deg: np.ndarray | float,
+    center_lat_deg: float,
+    center_lon_deg: float,
+) -> np.ndarray:
+    """使用 Haversine 公式计算球面各点到给定中心的大圆距离 (单位: km)。"""
+    phi1 = np.deg2rad(np.asarray(lat_deg, dtype=np.float64))
+    phi2 = np.deg2rad(float(center_lat_deg))
+    dphi = phi1 - phi2
+    dlam = np.deg2rad(np.asarray(lon_deg, dtype=np.float64) - float(center_lon_deg))
+    a = np.sin(dphi / 2.0) ** 2 + np.cos(phi1) * np.cos(phi2) * np.sin(dlam / 2.0) ** 2
+    radius_km = EARTH_RADIUS_M * 1e-3
+    return 2.0 * radius_km * np.arcsin(np.clip(np.sqrt(a), 0.0, 1.0))
+
+
+def annular_wind_shear_vector(
+    u_200: np.ndarray,
+    v_200: np.ndarray,
+    u_850: np.ndarray,
+    v_850: np.ndarray,
+    lat_deg: np.ndarray,
+    lon_deg: np.ndarray,
+    center_lat_deg: float,
+    center_lon_deg: float,
+    annulus_km: tuple[float, float] = (200.0, 800.0),
+    cos_lat_weighted: bool = True,
+) -> tuple[float, float, float]:
+    """计算给定环形区域（默认 200-800 km）面积加权平均的 200-850 hPa 环境风切变矢量与模长。
+
+    返回 (du_env, dv_env, vws_mag)，单位均为 m s^-1。
+    """
+    lat_arr = np.asarray(lat_deg, dtype=np.float64)
+    lon_arr = np.asarray(lon_deg, dtype=np.float64)
+    lat2d, lon2d = np.meshgrid(lat_arr, lon_arr, indexing="ij")
+    dist_km = great_circle_distance_km(lat2d, lon2d, center_lat_deg, center_lon_deg)
+    mask = (dist_km >= annulus_km[0]) & (dist_km <= annulus_km[1])
+    if not np.any(mask):
+        raise ValueError(
+            f"No grid points found inside annulus {annulus_km} km around ({center_lat_deg}, {center_lon_deg})."
+        )
+
+    du = np.asarray(u_200, dtype=np.float64) - np.asarray(u_850, dtype=np.float64)
+    dv = np.asarray(v_200, dtype=np.float64) - np.asarray(v_850, dtype=np.float64)
+
+    if cos_lat_weighted:
+        weights = np.clip(np.cos(np.deg2rad(lat2d[mask])), 0.0, None)
+        w_sum = float(np.sum(weights))
+        du_env = float(np.sum(du[mask] * weights) / w_sum)
+        dv_env = float(np.sum(dv[mask] * weights) / w_sum)
+    else:
+        du_env = float(np.mean(du[mask]))
+        dv_env = float(np.mean(dv[mask]))
+
+    return du_env, dv_env, float(np.hypot(du_env, dv_env))
+
+
+def vortex_tilt_distance_km(
+    zeta_upper: np.ndarray,
+    zeta_lower: np.ndarray,
+    lat_deg: np.ndarray,
+    lon_deg: np.ndarray,
+    ref_lat_deg: float,
+    ref_lon_deg: float,
+    search_radius_km: float = 350.0,
+    centroid_radius_km: float = 200.0,
+    peak_fraction_threshold: float = 0.25,
+) -> dict[str, float]:
+    """计算高低层气旋性涡度核质心之间的球面大圆水平偏移距离（Vortex Tilt，单位: km）。
+
+    采用两步局部对称定心法以避免固定参考圆截断偏差及外围季风槽背景涡度干扰：
+    1. 在参考中心 `search_radius_km` 圆内定位各层相对涡度极值点；
+    2. 以该层极值点为圆心，在 `centroid_radius_km` 对称圆内仅保留 `zeta >= peak_fraction_threshold * zeta_max`
+       的正涡度核计算质心经纬度。
+    """
+    lat_arr = np.asarray(lat_deg, dtype=np.float64)
+    lon_arr = np.asarray(lon_deg, dtype=np.float64)
+    lat2d, lon2d = np.meshgrid(lat_arr, lon_arr, indexing="ij")
+
+    def _core_centroid(zeta_2d: np.ndarray, seed_lat: float, seed_lon: float) -> tuple[float, float]:
+        z = np.asarray(zeta_2d, dtype=np.float64)
+        d_search = great_circle_distance_km(lat2d, lon2d, seed_lat, seed_lon)
+        in_search = d_search <= search_radius_km
+        if not np.any(in_search):
+            raise ValueError("search_radius_km contains no grid points.")
+
+        masked_z = np.where(in_search, z, -np.inf)
+        pk_idx = np.unravel_index(int(np.argmax(masked_z)), z.shape)
+        pk_lat, pk_lon = float(lat2d[pk_idx]), float(lon2d[pk_idx])
+        pk_val = float(z[pk_idx])
+        if pk_val <= 0.0:
+            return pk_lat, pk_lon
+
+        d_local = great_circle_distance_km(lat2d, lon2d, pk_lat, pk_lon)
+        thresh = max(0.0, peak_fraction_threshold * pk_val)
+        w = np.where((d_local <= centroid_radius_km) & (z >= thresh), z, 0.0)
+        total = float(np.sum(w))
+        if total <= 0.0:
+            return pk_lat, pk_lon
+
+        c_lat = float(np.sum(w * lat2d) / total)
+        dlon = ((lon2d - pk_lon + 180.0) % 360.0) - 180.0
+        c_lon = float((pk_lon + np.sum(w * dlon) / total) % 360.0)
+        return c_lat, c_lon
+
+    l_lat, l_lon = _core_centroid(zeta_lower, ref_lat_deg, ref_lon_deg)
+    u_lat, u_lon = _core_centroid(zeta_upper, l_lat, l_lon)
+    tilt_km = float(great_circle_distance_km(u_lat, u_lon, l_lat, l_lon))
+    return {
+        "tilt_km": tilt_km,
+        "upper_lat": u_lat,
+        "upper_lon": u_lon,
+        "lower_lat": l_lat,
+        "lower_lon": l_lon,
+    }

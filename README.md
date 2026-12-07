@@ -1,22 +1,17 @@
 # WeatherNext-RI：基于集合分岔与初值反事实干预的台风快速增强诊断与预测
 
-> **“现代天气学 + AI”课程大作业工程仓库**  
-> **申报主题**：主题 B2（热带气旋路径转折/快速增强的因果解释或预测），融合主题 A2（基于涡度/位涡方程的系统演变诊断）  
-> **核心个例**：2024 年第 11 号超强台风“摩羯”（Yagi）南海快速增强过程
 
----
+## 一、 研究主旨与问题
 
-## 一、 研究主旨与核心问题对齐
+本项目以 Google DeepMind 台风联合训练概率大模型 **WeatherNext Cyclones** 为主力研究对象，并以同架构通用全球模型 **WeatherNext 2**（均基于函数生成网络 Functional Generative Networks, FGN）作为基准对照，针对热带气旋预报中的重点难点问题——快速增强（Rapid Intensification, RI）开展四阶段递进探究，回应三个核心问题：
 
-本项目围绕 Google DeepMind 概率气象大模型 **WeatherNext 2**（基于函数生成网络 Functional Generative Networks, FGN），针对热带气旋预报中的重点难点问题——**快速增强（Rapid Intensification, RI）**开展四阶段递进探究，直接回应课程要求的三个核心问题：
-
-1. **基于哪个天气学核心问题**  
+1. **基于的问题**  
    热带气旋快速增强阶段的多尺度海气与动力学耦合机制，即天气尺度环境强迫（$200\text{–}850\text{ hPa}$ 垂直风切变、高层辐散流出、中低层水汽输送）如何调制高低层涡旋垂直对齐与低层（$850\text{ hPa}$）涡管拉伸项 $-(\zeta + f)\nabla_h \cdot \mathbf{V}_h$，进而触发内核强度突变。
-2. **如何评价 AI 对本研究的帮助与物理局限**  
-   - **正面价值**：WeatherNext 2 依托 FGN 架构可在分钟级生成多成员协调概率集合；台风临近 RI 窗口时集合成员的自然分岔（增强组 vs. 弱增强组）提供了同初值准对照样本，且固定低维随机噪声向量 $z_m$ 后可开展逐成员配对的初值反事实干预实验。
-   - **尺度边界**：受 $0.25^\circ$（约 $28\text{ km}$）水平网格平滑与次网格眼墙深对流缺失限制，模型对超强台风近中心极值风速仍存在系统性低估。本研究通过对比 ERA5（同分辨率动力场基准）与 CMA/IBTrACS（最佳路径极值基准），定量界定 AI 在“环境触发与外核环流加速”上的表征能力及在“内核极值刻画”上的物理上限。
-3. **与哪个行业问题交叉结合**  
-   面向琼州海峡与粤西近海风电场的抗台风切出（Cut-out）预警决策。利用模型原生输出的 **$100\text{ m}$ 轮毂高度风场集合**，将 RI 集合概率转化为风机超越切出风速（$25\text{ m/s}$）的风险时间曲线，量化提前捕捉 RI 为风机偏航停机与港口避风争取的调度窗口。
+2. **AI 对本研究的帮助与物理局限**  
+   - **正面价值**：FGN 架构可在分钟级生成多成员协调概率集合；集合成员在 RI 窗口期的自然分岔（增强组 vs. 弱增强组）提供了同初值准对照样本，固定 32 维随机噪声向量 $z_m$ 后可进一步开展逐成员配对的初值反事实干预实验。
+   - **尺度边界与机制审计**：通用版 WeatherNext 2 受 $0.25^\circ$（约 $28\text{ km}$）网格平滑限制，对超强台风峰值风速存在系统性低估；而融合 IBTrACS 联合训练的 WeatherNext Cyclones 同时输出标定后的台风极值诊断量（$V_{\max}$、$P_{\min}$、RMW、风圈半径）与 13 层三维网格流场。通过跨模型及对照 ERA5、CMA/IBTrACS 基准的联合诊断，本研究定量检验模型报准 RI 究竟源于底层三维涡度动力学结构的改善，还是主要依赖末端诊断头的统计映射。
+3. **交叉结合问题**  
+   面向琼州海峡与粤西近海风电场的抗台风切出（Cut-out）预警决策。综合利用 WeatherNext Cyclones 标定的**四象限 50/64 kt 暴风圈覆盖概率**与 WeatherNext 2 原生输出的 **$100\text{ m}$ 轮毂高度风场集合**，评估风机超越切出风速（$25\text{ m/s}$）的风险时间曲线并揭示纯网格风在近眼墙处的平滑低估风险，量化提前捕捉 RI 为风机偏航停机争取的调度窗口。
 
 ---
 
@@ -24,11 +19,13 @@
 
 ```text
 WeatherNext/
-├── README.md                     # 项目总览、数据共享规范与分工表
-├── pyproject.toml                # 本地分析与绘图环境依赖声明
+├── README.md                     # 项目总览与数据共享规范
+├── environment.yml               # Conda / Mamba 统一环境配置文件（conda-forge）
+├── pyproject.toml                # Python 包结构与依赖声明
 ├── configs/
 │   └── yagi_2024_exp.yaml        # 台风“摩羯”实验时间窗、裁剪域、干预参数与风电场坐标
 ├── docs/
+│   ├── progress_memory.md        # 项目阶段进展、数据/环境踩坑经验与实验修正备忘录
 │   ├── task_requirements.md      # 课程大作业要求整理与考核指标核对表
 │   ├── research_plan.md          # 四阶段详细实验方案与动力学/统计口径说明
 │   └── literature_notes/
@@ -36,12 +33,14 @@ WeatherNext/
 ├── data/
 │   └── README.md                 # 一级数据（裁剪网格 .nc/.zarr）存放规范与校验码登记
 ├── src/
-│   └── weathernext_ri/           # 球面涡度收支、散度、风切变与指标提取公共模块
+│   └── weathernext_ri/           # 球面涡度收支、倾侧算子、风切变与初值反事实干预公共模块
 ├── scripts/
-│   ├── colab/                    # 远端 Colab A100/H100 集合推理与区域裁剪脚本
+│   ├── colab/                    # 远端 Colab A100/H100 硬件测速、流式集合推理与区域裁剪脚本
+│   ├── gcp/                      # 备选 GCP Cloud TPU v6e-1 环境引导与硬件测速脚本
 │   └── local/                    # 本地动力诊断、反事实因果统计与成稿出图脚本
+├── tests/                        # 球面微分算子与初值干预算子解析极限/守恒性单元测试
 └── results/
-    ├── tables/                   # 二级数据：直接入库的轻量汇总序列（.csv/.json）
+    ├── tables/                   # 二级数据：直接入库的轨迹表、基准测速与 SHA256 清单（.csv/.json）
     └── figures/                  # 论文与汇报成稿图（.pdf/.png）
 ```
 
@@ -62,20 +61,16 @@ WeatherNext/
 
 ## 四、 本地开发环境快速配置
 
+仓库提供统一的 [environment.yml](environment.yml)（已配置 `conda-forge` 与 `nodefaults` 以避免源冲突，并自动以可编辑模式挂载本地 `src/weathernext_ri` 模块），兼容 Anaconda 与 Miniforge：
+
 ```bash
-# 建议使用虚拟环境（uv 或 venv）安装本地诊断与绘图依赖
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[geo,causal,dev]"
+# 使用 Anaconda (conda) 的成员：
+conda env create -f environment.yml
+conda activate weathernext-ri
+
+# 使用 Miniforge (mamba) 的成员：
+mamba env create -f environment.yml
+mamba activate weathernext-ri
 ```
 
----
 
-## 五、 小组分工与贡献登记（汇报需明确展示）
-
-| 成员姓名 | 负责模块 | 具体产出对应目录 / 内容 |
-| :--- | :--- | :--- |
-| 待填写 | 云端集合推理与初值扰动 | `scripts/colab/`、`configs/`、一级裁剪数据集发布 |
-| 待填写 | 球面涡度收支与垂直对齐诊断 | `src/weathernext_ri/`、`scripts/local/`（阶段二） |
-| 待填写 | 配对反事实因果效应与风电预警分析 | `scripts/local/`、`results/tables/`（阶段三、四） |
-| 待填写 | 文献综述（$\ge 15$ 篇）、可视化整合与汇报 PPT | `docs/literature_notes/`、`results/figures/` |

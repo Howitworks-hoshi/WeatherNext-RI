@@ -7,12 +7,25 @@ experiment:
   # 聚焦南海北部快速增强窗口：2024-09-03 12Z 至 2024-09-06 12Z
   init_times_utc:
     - "2024-09-02T12:00:00Z"  # RI 启动前约 24-36h
-    - "2024-09-03T00:00:00Z"  # RI 启动前约 12-24h
+    - "2024-09-03T00:00:00Z"  # RI 启动前约 12-24h（跨模型对照主锚点时刻）
     - "2024-09-03T12:00:00Z"  # RI 启动初期
+  anchor_init_utc: "2024-09-03T00:00:00Z"
   lead_time_hours: 120
   dt_hours: 6
   ensemble_size: 32
-  fgn_base_seed: 20240911     # 控制组与反事实干预组共享固定随机种子以实现逐成员配对
+  fgn_base_seed: 20240911     # 控制组、干预组与跨模型对照共享固定种子以实现逐成员配对
+
+models:
+  primary:
+    id: "weathernext_cyclones"
+    hf_repo: "kashif/weathernext-cyclones"
+    role: "主力模型：运行全部起报时刻与反事实干预，同时输出 13 层三维流场及 IBTrACS 标定的 17 项台风极值/风圈诊断头"
+    run_interventions: true
+  baseline_comparison:
+    id: "weathernext_2"
+    hf_repo: "kashif/weathernext2"
+    role: "基准对照模型：在 anchor_init_utc 运行控制组集合，对比未联合 IBTrACS 训练时的 850 hPa 涡度结构、网格平滑偏差并提供原生 100m 风场"
+    run_interventions: false
 
 domain_crop:
   # 云端推理完成后立即裁剪保留该子区域，将单批次数据体积压缩至百 MB 量级
@@ -37,8 +50,8 @@ levels_hpa:
   - 50
 
 ri_criteria:
-  # 标准定义：24h 近中心最大持续风速增长 >= 30 kt (15.43 m/s)
-  # 针对 0.25° 网格平滑效应，同步统计 24h 海平面最低气压加深率与 850 hPa 内核切向风速增量
+  # 标准定义：24h 近中心最大持续风速增长 >= 30 kt (15.43 m/s，直接应用于 WeatherNext Cyclones 诊断头与最佳路径)
+  # 同步统计 24h 网格海平面最低气压加深率与 850 hPa 内核切向风速增量，用于跨模型同尺度动力学对比
   delta_vmax_24h_ms: 15.43
   delta_mslp_24h_hpa: -20.0
   inner_core_radius_km: 200.0
@@ -56,7 +69,8 @@ interventions:
     taper_radius_km: 1200.0
 
 offshore_wind_sites:
-  # 必答问题③行业交叉：琼州海峡与粤西近海风电场代表坐标（用于 100m 轮毂风速超越概率评估）
+  # 必答问题③行业交叉：琼州海峡与粤西近海风电场代表坐标
+  # 交叉评估 WeatherNext Cyclones 四象限 50/64 kt 暴风圈覆盖概率与 WeatherNext 2 原生 100m 轮毂风速超越概率
   wenchang_offshore:
     label: "海南文昌近海风电示范区"
     lat: 19.65

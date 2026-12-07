@@ -1,0 +1,66 @@
+{
+  "backend": "gpu",
+  "device_kind": "NVIDIA A100-SXM4-40GB",
+  "precision": "bfloat16",
+  "num_devices": 1,
+  "host_ram_gb": 83.47,
+  "device_peak_memory_gb": 21.5,
+  "device_memory_limit_gb": 34.76,
+  "wnc_lt2024_checkpoints": [
+    "WeatherNextCyclones_<2024_model1.npz",
+    "WeatherNextCyclones_<2024_model2.npz",
+    "WeatherNextCyclones_<2024_model3.npz",
+    "WeatherNextCyclones_<2024_model4.npz"
+  ],
+  "wn2_checkpoints": [
+    "WeatherNext2_<2025_model1.npz",
+    "WeatherNext2_<2025_model2.npz",
+    "WeatherNext2_<2025_model3.npz",
+    "WeatherNext2_<2025_model4.npz"
+  ],
+  "wn2_minus_wnc_inputs": [
+    "100m_u_component_of_wind",
+    "100m_v_component_of_wind"
+  ],
+  "wn2_exclusive_targets": [
+    "100m_u_component_of_wind",
+    "100m_v_component_of_wind"
+  ],
+  "era5_2frame_fetch_sec": 7.97,
+  "perturbation_checks_0p25": [
+    {
+      "frame": 0,
+      "center_lat": 18.5,
+      "center_lon": 120.5,
+      "era5_mslp_hpa": 1000.67,
+      "era5_du0_ms": -2.012,
+      "era5_dv0_ms": -4.34,
+      "vws_before_ms": 4.784,
+      "vws_after_ms": 9.784,
+      "delta_vws_ms": 5.0
+    },
+    {
+      "frame": 1,
+      "center_lat": 18.5,
+      "center_lon": 119.75,
+      "era5_mslp_hpa": 999.25,
+      "era5_du0_ms": -3.528,
+      "era5_dv0_ms": -4.484,
+      "vws_before_ms": 5.706,
+      "vws_after_ms": 10.706,
+      "delta_vws_ms": 5.0
+    }
+  ],
+  "step1_jit_plus_exec_sec": 262.378,
+  "steady_step_sec": 3.353,
+  "step_times_sec": [
+    262.378,
+    3.364,
+    3.342
+  ],
+  "tracker_1mem_3steps_sec": 0.89,
+  "cropped_1mem_3steps_mb": 11.89,
+  "estimated_32mem_20steps_cropped_mb": 2536.5,
+  "estimated_32mem_20steps_minutes": 56.4,
+  "total_bench_wall_sec": 299.0
+}
