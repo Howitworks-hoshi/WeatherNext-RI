@@ -48,12 +48,12 @@ WeatherNext/
 
 ## 三、 小组协作与两级数据共享规范
 
-为避免超限二进制文件污染 Git 历史，同时降低组员本地环境配置门槛，项目数据实行**两级分层管理**：
+为避免超限二进制文件污染 Git 历史，项目数据实行**两级分层管理**：
 
 - **一级数据（台风区域裁剪三维网格场，`.nc` / `.zarr`，百 MB 至 GB 级）**  
-  存放在本地 `data/` 目录（已由 `.gitignore` 自动忽略，严禁直接 `git add`）。由负责云端推理的同学打包上传至本仓库的 **GitHub Releases 附件**（单文件上限 `2 GB`）或团队云盘，并在 [data/README.md](data/README.md) 登记下载链接与 `SHA256` 校验值。
+  存放在本地 `data/` 目录（已由 `.gitignore` 自动忽略，严禁直接 `git add`）。见 [data/README.md](data/README.md) 处之下载链接与 `SHA256` 校验值。
 - **二级数据（提炼后的物理诊断与路径强度序列，`.csv` / `.json`，MB 级以内）**  
-  由脚本从一级网格场提取后直接提交至 `results/tables/`。负责统计检验、行业风险评估与排版的同学拉取代码库后即可直接读取作图，无需在本地安装大模型推理环境。
+  由脚本从一级网格场提取后直接提交至 `results/tables/`。负责统计检验、行业风险评估与排版时拉取代码库后即可直接读取作图，无需在本地安装大模型推理环境。
 - **分支与提交约定**  
   日常开发建议使用功能分支（如 `feat/diagnostics`、`feat/colab-rollout`、`docs/lit-review`）并通过 Pull Request 合并至 `main`；`.ipynb` 文件提交前请清空大图输出，核心可复用逻辑统一沉淀至 `src/weathernext_ri/`。
 
