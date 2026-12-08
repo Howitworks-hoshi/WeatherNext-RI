@@ -16,15 +16,17 @@
      重新运行同一命令将自动跳过已落盘的分片并在收尾时合并为完整的 32 成员 `.nc` 与 `.csv`。
 
 用法示例（在 Colab H100 / TPU 会话内通过 `colab exec` 或 `colab ssh` 调用）：
-  # 锚点时刻运行主力模型全部三组配对实验（ctrl + dry20 + shear5，共 3 x 32 成员）
-  python3 run_0p25_experiments.py --model wnc --init-time 2024-09-03T00:00:00 --experiments ctrl,dry20,shear5
-
-  # 其余起报时刻运行主力模型控制组
-  python3 run_0p25_experiments.py --model wnc --init-time 2024-09-02T12:00:00 --experiments ctrl
-  python3 run_0p25_experiments.py --model wnc --init-time 2024-09-03T12:00:00 --experiments ctrl
-
-  # 锚点时刻运行通用版 WeatherNext 2 同随机种子对照（含原生 100m 风场）
-  python3 run_0p25_experiments.py --model wn2 --init-time 2024-09-03T00:00:00 --experiments ctrl
+   # 锚点时刻运行主力模型全部配对实验（ctrl + dry20 + shear5，可选追加强切变梯度 shear10）
+   python3 run_0p25_experiments.py --model wnc --init-time 2024-09-03T00:00:00 --experiments ctrl,dry20,shear5
+   python3 run_0p25_experiments.py --model wnc --init-time 2024-09-03T00:00:00 --experiments shear10
+ 
+   # 其余起报时刻运行主力模型控制组
+   python3 run_0p25_experiments.py --model wnc --init-time 2024-09-02T12:00:00 --experiments ctrl
+   python3 run_0p25_experiments.py --model wnc --init-time 2024-09-03T12:00:00 --experiments ctrl
+ 
+   # 锚点时刻运行通用版 WeatherNext 2（含原生 100m 风场）及同截止年份 WeatherNextCyclones_<2025 对照
+   python3 run_0p25_experiments.py --model wn2 --init-time 2024-09-03T00:00:00 --experiments ctrl
+   python3 run_0p25_experiments.py --model wnc25 --init-time 2024-09-03T00:00:00 --experiments ctrl
 """
 
 import argparse
@@ -231,8 +233,9 @@ def apply_shear_perturbation(init_ds, shear_increase_ms=5.0, taper_radius_km=120
             lat2d,
             dist_km,
         )
+        shear_tag = f"shear{int(round(float(shear_increase_ms)))}"
         print(
-            f"      [shear5] frame={ti} center=({c_lat:.2f}N,{c_lon:.2f}E) VWS: {vws0:.2f} -> {vws1:.2f} m/s",
+            f"      [{shear_tag}] frame={ti} center=({c_lat:.2f}N,{c_lon:.2f}E) VWS: {vws0:.2f} -> {vws1:.2f} m/s",
             flush=True,
         )
     pert["u_component_of_wind"] = (("time", "level", "lat", "lon"), u_vals)
@@ -242,13 +245,14 @@ def apply_shear_perturbation(init_ds, shear_increase_ms=5.0, taper_radius_km=120
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", choices=["wnc", "wn2"], default="wnc")
+    parser.add_argument("--model", choices=["wnc", "wn2", "wnc25"], default="wnc")
     parser.add_argument("--init-time", default="2024-09-03T00:00:00")
     parser.add_argument("--experiments", default="ctrl,dry20,shear5")
     parser.add_argument("--num-members", type=int, default=32)
     parser.add_argument("--lead-steps", type=int, default=20)
     parser.add_argument("--fgn-seed", type=int, default=20240911)
     parser.add_argument("--models-to-use", default="1,2,3,4")
+    parser.add_argument("--precision", choices=["bf16", "fp32", "auto"], default="bf16")
     parser.add_argument("--out-dir", default="/content/formal_0p25_out")
     parser.add_argument("--drive-dir", default="")
     parser.add_argument("--save-era5-scs", action="store_true")
@@ -270,12 +274,20 @@ def main():
         sz_bytes = os.path.getsize(src_path)
         manifest_path = os.path.join(args.out_dir, "manifest_sha256.json")
         manifest = {}
+        if args.drive_dir:
+            drive_manifest = os.path.join(args.drive_dir, "manifest_sha256.json")
+            if os.path.exists(drive_manifest):
+                try:
+                    with open(drive_manifest, "r", encoding="utf-8") as dmf:
+                        manifest.update(json.load(dmf))
+                except Exception:
+                    pass
         if os.path.exists(manifest_path):
             try:
                 with open(manifest_path, "r", encoding="utf-8") as mf:
-                    manifest = json.load(mf)
+                    manifest.update(json.load(mf))
             except Exception:
-                manifest = {}
+                pass
         fname = os.path.basename(src_path)
         manifest[fname] = {"bytes": sz_bytes, "mb": round(sz_bytes / (1024 ** 2), 2), "sha256": digest}
         with open(manifest_path, "w", encoding="utf-8") as mf:
@@ -315,7 +327,11 @@ def main():
         os.replace(sample_local + ".part", sample_local)
     ds_template = xr.load_dataset(sample_local, engine="h5netcdf")
 
-    cfg_name = "weathernext2/configs/WeatherNextCyclones" if args.model == "wnc" else "weathernext2/configs/WeatherNext2"
+    cfg_name = (
+        "weathernext2/configs/WeatherNextCyclones"
+        if args.model in ("wnc", "wnc25")
+        else "weathernext2/configs/WeatherNext2"
+    )
     config = fiddle_config_io.get_fiddle_config_by_name(cfg_name)
     transformer_kwargs = config.predictor_kwargs["noisy_function_kwargs"][
         "mesh_model_ctor"
@@ -335,9 +351,16 @@ def main():
     devs = jax.devices()
     dev_limit_gb = ((devs[0].memory_stats() or {}).get("bytes_limit", 0) / (1024 ** 3)) if devs else 0.0
     wrappers = list(config.predictor_wrappers[:-1])
-    if backend == "gpu" and (dev_limit_gb == 0 or dev_limit_gb < 65.0):
+    use_bf16 = args.precision == "bf16" or (
+        args.precision == "auto" and backend == "gpu" and (dev_limit_gb == 0 or dev_limit_gb < 65.0)
+    )
+    if use_bf16:
         wrappers = [{"constructor": casting.Bfloat16Cast, "kwargs": {"enabled": True}}] + wrappers
-        print(f"[precision] Enabled official Bfloat16Cast on GPU (pool limit={dev_limit_gb:.2f} GiB)", flush=True)
+        print(
+            f"[precision] Enabled official Bfloat16Cast on {backend.upper()} "
+            f"(mode={args.precision}, pool limit={dev_limit_gb:.2f} GiB)",
+            flush=True,
+        )
 
     config_inference = fgn.PredictorConfig(
         task=config.task,
@@ -444,7 +467,9 @@ def main():
         elif exp_tag == "dry20":
             ds_full = build_rollout_ds(apply_moisture_perturbation(era5_init))
         elif exp_tag == "shear5":
-            ds_full = build_rollout_ds(apply_shear_perturbation(era5_init))
+            ds_full = build_rollout_ds(apply_shear_perturbation(era5_init, shear_increase_ms=5.0))
+        elif exp_tag == "shear10":
+            ds_full = build_rollout_ds(apply_shear_perturbation(era5_init, shear_increase_ms=10.0))
         else:
             raise ValueError(f"Unsupported experiment tag: {exp_tag}")
         ev_in, ev_tgt, ev_forc = data_utils.extract_inputs_targets_forcings(
@@ -519,6 +544,9 @@ def main():
         if args.model == "wnc":
             blob_path = f"weathernext2/params/WeatherNextCyclones_<2024_model{model_num}.npz"
             local_ckpt = f"/tmp/WeatherNextCyclones_lt2024_model{model_num}.npz"
+        elif args.model == "wnc25":
+            blob_path = f"weathernext2/params/WeatherNextCyclones_<2025_model{model_num}.npz"
+            local_ckpt = f"/tmp/WeatherNextCyclones_lt2025_model{model_num}.npz"
         else:
             blob_path = f"weathernext2/params/WeatherNext2_<2025_model{model_num}.npz"
             local_ckpt = f"/tmp/WeatherNext2_lt2025_model{model_num}.npz"

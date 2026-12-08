@@ -13,6 +13,8 @@
 - `wnc_ctrl_init20240903T00Z_ens32_scs.nc`：`WeatherNext Cyclones` 控制组集合裁剪切片（含 13 层三维场 + 17 项台风极值/风圈诊断量；其余起报时刻按时间戳命名）
 - `wnc_dry20_init20240903T00Z_ens32_scs.nc`：`WeatherNext Cyclones` 中低层比湿下调 $20\%$ 反事实干预集合切片
 - `wnc_shear5_init20240903T00Z_ens32_scs.nc`：`WeatherNext Cyclones` 环境垂直风切变增强 $5\text{ m/s}$ 反事实干预集合切片
+- `wnc_shear10_init20240903T00Z_ens32_scs.nc`：`WeatherNext Cyclones` 环境垂直风切变增强 $10\text{ m/s}$（强切变阈值对照）反事实干预集合切片
+- `wnc25_ctrl_init20240903T00Z_ens32_scs.nc`：`WeatherNextCyclones_<2025` 同截止年份样本内对照集合切片（用于剥离 `<2024` 与 `<2025` 训练年份效应）
 - `wn2_ctrl_init20240903T00Z_ens32_scs.nc`：`WeatherNext 2` 通用版同随机种子基准对照集合切片（含原生 $100\text{ m}$ 风场）
 
 ---
@@ -31,6 +33,8 @@
 | `wnc_ctrl_init20240903T00Z_ens32_scs.nc` | `2024-09-03T00Z`（`+6..+120h`） | `WeatherNextCyclones_<2024` 主锚点控制组（`M=32`，含 13 层流场 + 17 项气旋诊断通道） | `2531.56 MB` | `d17e7d17f7ba7160` | [Google Drive](https://drive.google.com/drive/folders/1WNUjutZE2ROP5LAJXZSKGa04EGZ0K642) |
 | `wnc_dry20_init20240903T00Z_ens32_scs.nc` | `2024-09-03T00Z`（`+6..+120h`） | `WeatherNextCyclones_<2024` 配对干预 `Exp-Dry`（850–500 hPa 高斯窗比湿 $-20\%$，`M=32`） | `2530.86 MB` | `360fe1d66f95388b` | [Google Drive](https://drive.google.com/drive/folders/1WNUjutZE2ROP5LAJXZSKGa04EGZ0K642) |
 | `wnc_shear5_init20240903T00Z_ens32_scs.nc` | `2024-09-03T00Z`（`+6..+120h`） | `WeatherNextCyclones_<2024` 配对干预 `Exp-Shear`（200–850 hPa 同向环境风切变 $+5.0\text{ m/s}$，`M=32`） | `2531.43 MB` | `f0f58d1ad0d09bd4` | [Google Drive](https://drive.google.com/drive/folders/1WNUjutZE2ROP5LAJXZSKGa04EGZ0K642) |
+| `wnc_shear10_init20240903T00Z_ens32_scs.nc` | `2024-09-03T00Z`（`+6..+120h`） | `WeatherNextCyclones_<2024` 强切变梯度对照（200–850 hPa 同向环境风切变 $+10.0\text{ m/s} \to 15.71\text{ m/s}$，`M=32`） | `2531.30 MB` | `2e5226f3f17ce78d` | [Google Drive](https://drive.google.com/drive/folders/1WNUjutZE2ROP5LAJXZSKGa04EGZ0K642) |
 | `wnc_ctrl_init20240903T12Z_ens32_scs.nc` | `2024-09-03T12Z`（`+6..+120h`） | `WeatherNextCyclones_<2024` RI 启动初期控制组（`M=32`） | `2531.09 MB` | `ac3aaadc74482c38` | [Google Drive](https://drive.google.com/drive/folders/1WNUjutZE2ROP5LAJXZSKGa04EGZ0K642) |
+| `wnc25_ctrl_init20240903T00Z_ens32_scs.nc` | `2024-09-03T00Z`（`+6..+120h`） | `WeatherNextCyclones_<2025` 同截止年份消融对照（`M=32`，用于定量剥离 `<2025` 年份切分效应与 `wn2` 微调配方效应） | `2530.71 MB` | `1ae000d8e96fa0fa` | [Google Drive](https://drive.google.com/drive/folders/1WNUjutZE2ROP5LAJXZSKGa04EGZ0K642) |
 | `wn2_ctrl_init20240903T00Z_ens32_scs.nc` | `2024-09-03T00Z`（`+6..+120h`） | `WeatherNext2_<2025` 同种子跨模型对照（`M=32`，含原生 100m 风场；注：权重训练截止 `<2025` 且经 HRES 微调） | `2594.66 MB` | `98412a309b46842a` | [Google Drive](https://drive.google.com/drive/folders/1WNUjutZE2ROP5LAJXZSKGa04EGZ0K642) |
-| `*_ens32_tracks.csv`（共 6 份） | 对应上述 6 组集合 | `direct_tracker` 解码路径、最大风速、最低气压及四象限 34/50/64 kt 风圈表 | `0.29–0.32 MB` / 份 | 见 [manifest_0p25_sha256.json](../results/tables/manifest_0p25_sha256.json) | 同上（已入库 `results/tables/`） |
+| `*_ens32_tracks.csv`（共 8 份） | 对应上述 8 组集合 | `direct_tracker` 解码路径、最大风速、最低气压及四象限 34/50/64 kt 风圈表 | `0.29–0.32 MB` / 份 | 见 [manifest_0p25_sha256.json](../results/tables/manifest_0p25_sha256.json) | 同上（已入库 `results/tables/`） |

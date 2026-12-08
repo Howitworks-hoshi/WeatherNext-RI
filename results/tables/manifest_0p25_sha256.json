@@ -68,5 +68,25 @@
     "bytes": 314093,
     "mb": 0.3,
     "sha256": "516325058808360289e14ef9abcf913ac7e200ff939baef88e10bad8242c6731"
+  },
+  "wnc_shear10_init20240903T00Z_ens32_scs.nc": {
+    "bytes": 2654261520,
+    "mb": 2531.3,
+    "sha256": "2e5226f3f17ce78d96d03d67f30266c4280a3ae651481651918d9e4346e466a3"
+  },
+  "wnc_shear10_init20240903T00Z_ens32_tracks.csv": {
+    "bytes": 326498,
+    "mb": 0.31,
+    "sha256": "f99e628ff111a16b8424c725f2edf225e68d6de8d586ee28b0891441a7b0b4c7"
+  },
+  "wnc25_ctrl_init20240903T00Z_ens32_scs.nc": {
+    "bytes": 2653640404,
+    "mb": 2530.71,
+    "sha256": "1ae000d8e96fa0fa2822cbb7d390879074cab5ea940cd8b760a71623b7472faa"
+  },
+  "wnc25_ctrl_init20240903T00Z_ens32_tracks.csv": {
+    "bytes": 322317,
+    "mb": 0.31,
+    "sha256": "4002a31b07e604592216dd791f4a63a4d80d6e9080b8620a7115d5e69983ede0"
   }
 }

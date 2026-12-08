@@ -1,7 +1,7 @@
 # 项目进展与工程经验备忘录（Progress & Memory）
 
 > **用途说明**：本文档持续沉淀本项目在模型调用、云端算力调度、数据张量对齐及天气学物理诊断中已探明的事实与踩坑经验，供小组成员协作及后续实验会话直接复用，避免重复试错。  
-> **最近更新**：2026-12-07（在 Colab `A100-40GB` 上全部完成阶段 2 & 3 共 6 组 $0.25^\circ$、$M=32$、$120\text{ h}$ 集合与配对反事实干预推演，全部南海裁剪 `.nc`、轨迹表与 SHA256 清单归档至 Google Drive `WeatherNext_Yagi_0p25` 并在 [data/README.md](../data/README.md) 登记；全部轨迹 CSV 同步落盘至 `results/tables/`）
+> **最近更新**：2026-12-08（在 Colab `A100-40GB` 上完成阶段 2 & 3 全部 6 组核心实验 + 2 组进阶消融对照 `wnc_shear10` 与 `wnc25_ctrl`，合计 **8 组 $0.25^\circ$、$M=32$、$120\text{ h}$ 集合（256 成员 / 5,120 全球积分步）**；全部 8 份 `*_tracks.csv`、`ibtracs_yagi_2024.csv` 及 18 条 `manifest_0p25_sha256.json` 已落盘至 `results/tables/` 并在 [data/README.md](../data/README.md) 登记）
 
 ---
 
@@ -11,7 +11,7 @@
 - [x] **本地工程骨架、物理干预算子与解析校验**：建立两级数据分层目录、兼容 `conda`/`mamba` 的 [environment.yml](../environment.yml)、球面涡度与两步对称定心倾侧算子 [diagnostics.py](../src/weathernext_ri/diagnostics.py)，以及初值反事实干预模块 [perturbations.py](../src/weathernext_ri/perturbations.py)（含 `Exp-Dry` 与同向零引导流偏移 `Exp-Shear`，6 项解析极限与守恒性单元测试全部通过）。
 - [x] **阶段 1A：`WeatherNextCyclones_Mini`（$1.0^\circ$）全链路冒烟跑通**：在 Colab `T4` 上打通 `ARCO-ERA5` 初值切片 $\to$ 固定 FGN 种子配对推理（`ctrl` vs `dry20`）$\to$ 官方 `direct_tracker` 诊断头解码 $\to$ 南海窗口实时裁剪 $\to$ 涡度拉伸诊断与四宫格出图（见 [run_mini_smoke.py](../scripts/colab/run_mini_smoke.py)、[summarize_smoke_diagnostics.py](../scripts/local/summarize_smoke_diagnostics.py) 及 [wnc_mini_yagi_smoke_summary.png](../results/figures/wnc_mini_yagi_smoke_summary.png)）。
 - [x] **阶段 1B：Colab `A100-40GB` 0.25° 端到端硬件基准测试与正式流式脚本升级**：通过 [benchmark_0p25_hardware.py](../scripts/colab/benchmark_0p25_hardware.py) 完成真实 0.25°“摩羯”全链路实测（结果见 [bench_0p25_a100_result.json](../results/tables/bench_0p25_a100_result.json)）：采用官方 `Bfloat16Cast` + `TF_GPU_ALLOCATOR=cuda_malloc_async` + `XLA_PYTHON_CLIENT_MEM_FRACTION=0.88`，峰值显存 `21.50 GB`，首次 XLA 编译 `262.38 s`，稳态单步 `3.353 s/step`（单成员 20 步约 `67.1 s`），南海裁剪压缩切片单组 32 成员约 `2.48 GiB`。正式脚本 [run_0p25_experiments.py](../scripts/colab/run_0p25_experiments.py) 已合入该显存配置并将 `jax.jit` 提至 `model1..4` 循环外复用编译缓存（单组 32 成员耗时约 `44 min`）。
-- [x] **阶段 2 & 3：正式 $0.25^\circ$、$M=32$ 集合预报及水汽（`Exp-Dry`）/ 垂直风切变（`Exp-Shear`）配对反事实推理**：已完成全部 6 组集合（`wnc` 三组起报 `0902T12Z`/`0903T00Z`/`0903T12Z` 控制组、`0903T00Z` 配对 `dry20` 与 `shear5`，以及 `wn2` `0903T00Z` 同种子跨模型对照，合计 `192` 成员、`3,840` 积分步）与南海 0.25° `ERA5` 基准切片（含原生 `100m` 风场），一级裁剪 `.nc`（总计约 `15.3 GB`）全部经云端内网归档至 Google Drive 目录 `WeatherNext_Yagi_0p25`（`1WNUjutZE2ROP5LAJXZSKGa04EGZ0K642`），全部 6 份 `*_tracks.csv` 与 `ibtracs_yagi_2024.csv` 已落盘至本地 `results/tables/`。
+- [x] **阶段 2 & 3：正式 $0.25^\circ$、$M=32$ 集合预报、水汽/风切变梯度反事实干预及跨模型截止年份消融**：已完成全部 8 组集合（`wnc_<2024` 三组起报 `0902T12Z`/`0903T00Z`/`0903T12Z` 控制组、`0903T00Z` 配对 `dry20`、`shear5` 与强切变梯度 `shear10`，同截止年份 `wnc_<2025` `0903T00Z` 控制组 `wnc25_ctrl`，以及 `wn2_<2025` `0903T00Z` 同种子跨模型对照，合计 `256` 成员、`5,120` 积分步）与南海 0.25° `ERA5` 基准切片（含原生 `100m` 风场），全部 8 份 `*_tracks.csv`、`ibtracs_yagi_2024.csv` 与 `manifest_0p25_sha256.json` 已落盘至本地 `results/tables/`。
 - [ ] **阶段 4：本地完成分岔组涡度/垂直对齐诊断、开阔海面窗口因果检验、近海风电风险曲线与报告/PPT 撰写**。
 
 ---
