@@ -1,18 +1,20 @@
 # 项目进展与工程经验备忘录（Progress & Memory）
 
 > **用途说明**：本文档持续沉淀本项目在模型调用、云端算力调度、数据张量对齐及天气学物理诊断中已探明的事实与踩坑经验，供小组成员协作及后续实验会话直接复用，避免重复试错。  
-> **最近更新**：2026-12-08（在 Colab `A100-40GB` 上完成阶段 2 & 3 全部 6 组核心实验 + 2 组进阶消融对照 `wnc_shear10` 与 `wnc25_ctrl`，合计 **8 组 $0.25^\circ$、$M=32$、$120\text{ h}$ 集合（256 成员 / 5,120 全球积分步）**；全部 8 份 `*_tracks.csv`、`ibtracs_yagi_2024.csv` 及 18 条 `manifest_0p25_sha256.json` 已落盘至 `results/tables/` 并在 [data/README.md](../data/README.md) 登记）
+> **最近更新**：2026-12-19（完成阶段 1–4 摩羯全量分析后，新增 2024 台风“山陀儿” Krathon `2024270N24128` 样本外压力测试：在 GCP `asia-northeast1-b` 独占 `TPU v6e-1` 上完成两组 32 成员 0.25° 推演与三维/引导气流/风电诊断，生成图 7、图 8 与 [docs/krathon_stress_test_report.md](krathon_stress_test_report.md)）
 
 ---
 
 ## 一、 当前进度与里程碑清单
 
 - [x] **选题与双模型方案定型（方案 B）**：申报主题 B2 并融合 A2 球面涡度收支；以 **2024 年第 11 号超强台风“摩羯”（Yagi，IBTrACS 编号 `2024244N09137`）** 为主个例，`WeatherNext Cyclones` 承担全部起报与反事实干预实验，通用版 `WeatherNext 2` 承担锚点时刻（`2024-09-03T00Z`）同随机种子跨模型与 $100\text{ m}$ 风场对照。
-- [x] **本地工程骨架、物理干预算子与解析校验**：建立两级数据分层目录、兼容 `conda`/`mamba` 的 [environment.yml](../environment.yml)、球面涡度与两步对称定心倾侧算子 [diagnostics.py](../src/weathernext_ri/diagnostics.py)，以及初值反事实干预模块 [perturbations.py](../src/weathernext_ri/perturbations.py)（含 `Exp-Dry` 与同向零引导流偏移 `Exp-Shear`，6 项解析极限与守恒性单元测试全部通过）。
+- [x] **本地工程骨架、物理干预算子与解析校验**：建立两级数据分层目录、兼容 `conda`/`mamba` 的 [environment.yml](../environment.yml)、球面涡度/倾侧/切向风/双线性插值/四象限风圈/配对因果统计模块 [diagnostics.py](../src/weathernext_ri/diagnostics.py)，以及初值反事实干预模块 [perturbations.py](../src/weathernext_ri/perturbations.py)（7 项解析极限与守恒性单元测试全部通过）。
 - [x] **阶段 1A：`WeatherNextCyclones_Mini`（$1.0^\circ$）全链路冒烟跑通**：在 Colab `T4` 上打通 `ARCO-ERA5` 初值切片 $\to$ 固定 FGN 种子配对推理（`ctrl` vs `dry20`）$\to$ 官方 `direct_tracker` 诊断头解码 $\to$ 南海窗口实时裁剪 $\to$ 涡度拉伸诊断与四宫格出图（见 [run_mini_smoke.py](../scripts/colab/run_mini_smoke.py)、[summarize_smoke_diagnostics.py](../scripts/local/summarize_smoke_diagnostics.py) 及 [wnc_mini_yagi_smoke_summary.png](../results/figures/wnc_mini_yagi_smoke_summary.png)）。
 - [x] **阶段 1B：Colab `A100-40GB` 0.25° 端到端硬件基准测试与正式流式脚本升级**：通过 [benchmark_0p25_hardware.py](../scripts/colab/benchmark_0p25_hardware.py) 完成真实 0.25°“摩羯”全链路实测（结果见 [bench_0p25_a100_result.json](../results/tables/bench_0p25_a100_result.json)）：采用官方 `Bfloat16Cast` + `TF_GPU_ALLOCATOR=cuda_malloc_async` + `XLA_PYTHON_CLIENT_MEM_FRACTION=0.88`，峰值显存 `21.50 GB`，首次 XLA 编译 `262.38 s`，稳态单步 `3.353 s/step`（单成员 20 步约 `67.1 s`），南海裁剪压缩切片单组 32 成员约 `2.48 GiB`。正式脚本 [run_0p25_experiments.py](../scripts/colab/run_0p25_experiments.py) 已合入该显存配置并将 `jax.jit` 提至 `model1..4` 循环外复用编译缓存（单组 32 成员耗时约 `44 min`）。
 - [x] **阶段 2 & 3：正式 $0.25^\circ$、$M=32$ 集合预报、水汽/风切变梯度反事实干预及跨模型截止年份消融**：已完成全部 8 组集合（`wnc_<2024` 三组起报 `0902T12Z`/`0903T00Z`/`0903T12Z` 控制组、`0903T00Z` 配对 `dry20`、`shear5` 与强切变梯度 `shear10`，同截止年份 `wnc_<2025` `0903T00Z` 控制组 `wnc25_ctrl`，以及 `wn2_<2025` `0903T00Z` 同种子跨模型对照，合计 `256` 成员、`5,120` 积分步）与南海 0.25° `ERA5` 基准切片（含原生 `100m` 风场），全部 8 份 `*_tracks.csv`、`ibtracs_yagi_2024.csv` 与 `manifest_0p25_sha256.json` 已落盘至本地 `results/tables/`。
-- [ ] **阶段 4：本地完成分岔组涡度/垂直对齐诊断、开阔海面窗口因果检验、近海风电风险曲线与报告/PPT 撰写**。
+- [x] **阶段 4A：全量三维动力诊断、统计检验与论文级出图**：通过 [extract_3d_diagnostics.py](../scripts/local/extract_3d_diagnostics.py)、[run_statistical_analysis.py](../scripts/local/run_statistical_analysis.py) 与 [plot_all_figures.py](../scripts/local/plot_all_figures.py) 完成全量 8 组集合 + ERA5 提取、四阶段统计/因果检验及 `fig1` 至 `fig6` 全部 6 套 PNG/PDF 图件制作，综合定量报告已整理至 [docs/stage4_analysis_report.md](stage4_analysis_report.md)。
+- [x] **阶段 4A+：2024 台风“山陀儿”（Krathon, `2024270N24128`）样本外压力测试**：在 GCP `asia-northeast1-b` 独占 `TPU v6e-1` 上跑完 `2024-09-28 12Z` 与 `2024-09-30 00Z` 两组严格样本外 `WNC <2024`（`M=32`、`120 h`、`8–38°N, 108–138°E`），提取深层引导气流与 500 hPa 鞍型场诊断，输出 `fig7`/`fig8` 及 [docs/krathon_stress_test_report.md](krathon_stress_test_report.md)。
+- [ ] **阶段 4B：文献精读笔记补齐（$\ge 15$ 篇）与最终课程报告/汇报 PPT 排版定稿**。
 
 ---
 
@@ -108,3 +110,28 @@
 2. **零引导气流偏移与平顶紧支集窗口**
    - 垂直权重廓线 $\alpha(p)$ 在 `[200, 850] hPa` 取反对称线性分布 `(525 - p) / 650`，并在 `[50, 200]` 与 `[850, 1000] hPa` 对称线性衰减至 `0`，使 `200–850 hPa` 深层引导层与 `50–1000 hPa` 整层的离散梯形气压积分均精确为 `0`，且不改动 `1000 hPa` 及地面 `10 m` 初始风速。
    - 水平采用半幅半径 `1200 km`、平顶半径 `800 km`（外缘 `1600 km` 归零）的升余弦窗，使内核与整个 `200–800 km` 切变诊断环区内水平窗口梯度恒为 `0`，850 hPa 内核附加涡度与散度绝对值均小于 `5e-7 s^-1`。
+
+---
+
+## 七、 阶段 4 全量 0.25° 诊断工程经验与关键科学发现备忘
+
+1. **云端 20 GB 压缩 NetCDF 高速流式读取经验**
+   - 直接在 Google Drive FUSE 上逐成员切片 `isel(member=mi)` 会触发 `h5netcdf` 对跨成员 `zlib` 分块重复解压 32 次，单组 2.5 GB 文件耗时约 `228 s`；先整文件顺序拷贝至 `/content/tmp_nc` 并按变量一次性读入所需等压面（单组峰值内存约 `850 MB`）后，单组耗时降至 `77–113 s`（其中核计算仅 `17 s`），全部 8 组提取总耗时 `12.6 min`。
+   - 登陆后期（`+96..+120 h`）部分成员西移越过 `105°E` 裁剪域进入中南半岛/云南内陆，[extract_3d_diagnostics.py](../scripts/local/extract_3d_diagnostics.py) 已对越界时次自动保留追踪器字段并将三维网格诊断置 `NaN`。
+2. **阶段 1–4 实测探明的四项关键物理与模型机制（详数见 [docs/stage4_analysis_report.md](stage4_analysis_report.md)）**
+   - **诊断头与底层三维涡旋背离（`WN2` vs `WNC`）**：峰值窗口（`+48..+66 h`）内 `WN2 <2025` 诊断头 $V_{\max}$ 比同截止年份 `WNC <2025` 高 `+7.00 kt`（$p=0.008$），但底层网格 MSLP 反而偏浅 `+2.92 hPa`（$p=0.012$）、眼墙峰值涡度 `Peak ζ850` 偏弱 `-2.41 × 10^-4 s^-1`（$p=0.00018$）。
+   - **成熟台风 `850 hPa` 涡度结构与一波偶极拉伸**：强/弱增强组均再现了天气尺度 VWS 骤降，分岔由内核紧凑度（`RMW` `17.5–19.3` vs `35.7–39.3 km`）、垂直对齐（`Tilt` `5.75` vs `9.79 km`）与眼墙峰值涡度 `Peak ζ850`（连续 9 个时次 $p \le 0.004$）主导；`850 hPa` 涡管拉伸在 `r <= 200 km` 呈方位角一波偶极结构（`ERA5` 南/西南正、北/西北负；`WNC` 强增强组西南/西侧正、东/东北侧负），盘面平均存在正负抵消。
+   - **局地风切变脉冲的 12 h 快速动力松弛与路径南移耦合**：`Exp-Shear5`/`Exp-Shear10` 注入的环区切变异常半衰期约 `6 h`、至 `+12 h` 即衰减至 `2%–4%`，但在底层 $\bar{\zeta}_{850}$ 上仍使 `32/32` 成员呈接近 2 倍（实测 `1.98`）单调减弱（`-0.08` vs `-0.15 × 10^-4 s^-1`）；三组削弱干预在 `+54 h` 后均按幅值单调偏南（`+90 h` 为 `-0.28°` / `-0.59°` / `-0.71°`），推迟登陆摩擦并在 `+78..+108 h` 触发单调强度反超。
+   - **通用版 `WN2` 的 `R50`/`R64` 通道塌缩**：在逼近海南文昌时（`09-06 06Z`），`WN2` 的 `R50_NE` 均值仅 `39.0 km`（4 套权重槽一致塌缩），远低于 `WNC <2024`（`163.7 km`）与 IBTrACS（`222.2 km`），故近海风电暴风圈预警必须以台风专用版 `WNC` 为主并结合 `WN2` 原生 `100 m` 风场。
+
+---
+
+## 八、 GCP `TPU v6e-1` 正式量产调优与“山陀儿”压力测试经验备忘
+
+1. **`TPU v6e-1` 正式 0.25° 推演关键配置（实测 `13.9–14.3 s / 成员`，约 `0.7 s/step`）**
+   - **保留官方原生分块 `block_q=1024, block_kv=512, block_kv_compute=256`**：切勿将 `wn2_demo.ipynb` 中针对 `v5e-1` Mini 的 `block_size=128/256` 套用到 `0.25° v6e-1`——实测 `256×256` 会因 `[6, 161, 161]` 索引表达 `1.23 MB` 超出 `1.00 MB` SMEM；`512×256` 触发 `676 KB > 629 KB` SMEM 告警与 VMEM 碎片化，单步暴跌至 `~43 s/step`；改回官方原生 `1024×512`（compute `256`）后 SMEM 仅 `149.3 KB`，单成员 20 步（含 `direct_tracker`）稳定在 **`13.9–14.3 s`**，比 Colab `A100` 快近 5 倍（两组 32 成员总耗时仅 `32m 46s`）。
+   - **显存与依赖必选项**：① `setup_tpu_env.sh` 须固定 `pandas<3`（`pandas 3.1.2` 移除了上游 `ibtracs_netcdf_to_csv.py` 所用的 `to_numeric(..., errors="ignore")`）；② 单芯 TPU 须使用 `pmap_devices=None`、每步立即 `chunk.as_numpy()` 回写主机内存并设 `XLA_PYTHON_CLIENT_PREALLOCATE=false`，防止 `targets_template` 与 20 步输出滞留 HBM 触发 `RuntimeProgramAllocationFailure`；③ 保留 `_FastWeatherMeshMask` + `_cached_make_splash_mha`（掩膜预物化 `0.33 s` + 核构建 `9.30 s`）。
+   - **配额通道**：`asia-northeast1-b` 支持 On-Demand 独占 `v6e-1`，而 `us-east1-d` / `us-central1-b` 默认仅开放 `--spot`。
+2. **双台风对照（摩羯 vs 山陀儿）核心结论（详数见 [docs/krathon_stress_test_report.md](krathon_stress_test_report.md)）**
+   - **空间几何成功与时效系统性失准并存**：`WNC <2024` 提前 4–5 天即捕获山陀儿罕见 90° 急转向登陆台湾西岸（`09-28 12Z` 命中率 `26/32 = 81.2%`；`09-30 00Z` 达 `32/32 = 100%`，高雄最近距离中位数 `33.4 km`），但滞留期高估深层引导气流（`3.99–4.47` vs ERA5 `3.33 m/s`）使移速偏快 1.7–2.1 倍，导致登陆中位时间提前 **`-36.0 h` / `-24.0 h`**，路径误差较摩羯放大 2–3 倍（`+48..+120 h` 达 `140.8–640.5 km`）且出现严重欠离散（`SSR = 0.377–0.450`）。
+   - **“以错得对”的衰减混杂**：开阔洋面滞留期（`09-30 18Z..10-02 00Z`，实况陆地占比 `≤1.1%`）IBTrACS 减弱 `-35 kt`，而 `WNC 09-30` 仅降 `-7.7 kt`；模型后期大幅衰减与提前 24–36 h 撞击台湾陆地（`center_on_land` 峰值 `43.8%–46.9%`）的地形摩擦高度同步。

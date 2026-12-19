@@ -34,7 +34,7 @@ uv pip install --python "$WORK_DIR/venv/bin/python" \
 
 uv pip install --python "$WORK_DIR/venv/bin/python" \
   chex dinosaur-dycore dm-haiku dm-tree fiddle gcsfs h5py h5netcdf jraph pyproj rtree trimesh \
-  xarray_tensorstore zarr netCDF4 google-cloud-storage numpy pandas scipy \
+  xarray_tensorstore zarr netCDF4 google-cloud-storage numpy "pandas<3" scipy \
   "git+https://github.com/google-deepmind/xarray_jax.git@v0.1.1"
 
 uv pip install --python "$WORK_DIR/venv/bin/python" --no-deps \

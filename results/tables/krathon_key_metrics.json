@@ -1,0 +1,138 @@
+{
+  "ibtracs_truth": {
+    "peak_vmax_kt": 135.0,
+    "peak_mslp_hpa": 922.0,
+    "peak_valid_time": "2024-09-30T18:00:00",
+    "max_24h_dvmax_kt": 55.0,
+    "max_24h_dvmax_time": "2024-09-29T18:00:00",
+    "stall_min_trans_speed_ms": 1.0295816722297435,
+    "stall_mean_trans_speed_ms": 1.3468250269260147,
+    "stall_mean_steer_deep_ms": 3.3281808887257074,
+    "stall_mean_vws_ms": 5.979905096983083,
+    "stall_mean_q200_gkg": 10.04193202261495,
+    "stall_mean_sst_c": 28.91496865733015,
+    "oct03_06Z_vmax_kt": 70.0
+  },
+  "ensembles": {
+    "krathon_wnc_ctrl_0928T12Z": {
+      "track_err_km_by_lead": {
+        "24": 47.3,
+        "48": 140.8,
+        "72": 205.9,
+        "96": 325.3,
+        "120": 640.5
+      },
+      "track_spread_km_by_lead": {
+        "24": 33.7,
+        "48": 63.1,
+        "72": 98.3,
+        "96": 128.0,
+        "120": 261.1
+      },
+      "spread_skill_by_lead": {
+        "24": 0.652,
+        "48": 0.42,
+        "72": 0.45,
+        "96": 0.377,
+        "120": 0.386
+      },
+      "ri_any_prob": 0.9688,
+      "ri_brier_score": 0.0378,
+      "peak_vmax_mean_kt": 120.03,
+      "peak_vmax_std_kt": 7.72,
+      "regime_counts": {
+        "SW_Taiwan_Hit": 26,
+        "East_of_Taiwan": 5,
+        "West_SCS_Strait": 1
+      },
+      "min_dist_kaohsiung_median_km": 84.5,
+      "kaohsiung_timing_err_mean_h": -33.9,
+      "kaohsiung_timing_err_median_h": -36.0,
+      "kaohsiung_timing_err_iqr_h": 12.0,
+      "stall_trans_speed_mean_ms": 2.78,
+      "stall_steer_deep_mean_ms": 4.47,
+      "stall_vws_mean_ms": 6.68,
+      "stall_q200_mean_gkg": 9.66,
+      "stall_sst_mean_c": 28.94,
+      "oct03_06Z_vmax_mean_kt": 61.15,
+      "decay_peak_to_lf_mean_kt": -53.41,
+      "steering_correlations": {
+        "lon_lf_vs_stall_steer_u_ms": {
+          "r": 0.7917,
+          "p": 0.0
+        },
+        "lon_lf_vs_stall_steer_v_ms": {
+          "r": 0.3145,
+          "p": 0.079537
+        },
+        "lon_lf_vs_stall_z500_east_gpm": {
+          "r": -0.2051,
+          "p": 0.260062
+        },
+        "lon_lf_vs_stall_z500_north_gpm": {
+          "r": -0.5082,
+          "p": 0.002984
+        }
+      }
+    },
+    "krathon_wnc_ctrl_0930T00Z": {
+      "track_err_km_by_lead": {
+        "24": 52.5,
+        "48": 96.0,
+        "72": 220.5,
+        "96": NaN,
+        "120": NaN
+      },
+      "track_spread_km_by_lead": {
+        "24": 32.0,
+        "48": 84.2,
+        "72": 131.9,
+        "96": 302.3,
+        "120": 488.7
+      },
+      "spread_skill_by_lead": {
+        "24": 0.555,
+        "48": 0.762,
+        "72": 0.531,
+        "96": NaN,
+        "120": NaN
+      },
+      "ri_any_prob": 0.0312,
+      "ri_brier_score": 0.0001,
+      "peak_vmax_mean_kt": 106.1,
+      "peak_vmax_std_kt": 9.32,
+      "regime_counts": {
+        "SW_Taiwan_Hit": 32
+      },
+      "min_dist_kaohsiung_median_km": 33.4,
+      "kaohsiung_timing_err_mean_h": -21.8,
+      "kaohsiung_timing_err_median_h": -24.0,
+      "kaohsiung_timing_err_iqr_h": 13.5,
+      "stall_trans_speed_mean_ms": 2.27,
+      "stall_steer_deep_mean_ms": 3.99,
+      "stall_vws_mean_ms": 6.45,
+      "stall_q200_mean_gkg": 9.51,
+      "stall_sst_mean_c": 28.85,
+      "oct03_06Z_vmax_mean_kt": 52.22,
+      "decay_peak_to_lf_mean_kt": -51.15,
+      "steering_correlations": {
+        "lon_lf_vs_stall_steer_u_ms": {
+          "r": 0.5385,
+          "p": 0.001477
+        },
+        "lon_lf_vs_stall_steer_v_ms": {
+          "r": 0.6585,
+          "p": 4.2e-05
+        },
+        "lon_lf_vs_stall_z500_east_gpm": {
+          "r": 0.0534,
+          "p": 0.771604
+        },
+        "lon_lf_vs_stall_z500_north_gpm": {
+          "r": -0.101,
+          "p": 0.582433
+        }
+      }
+    }
+  }
+}

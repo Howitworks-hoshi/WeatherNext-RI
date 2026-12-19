@@ -90,11 +90,11 @@ from weathernext.utils import checkpoint
 from weathernext.utils import data_utils
 from weathernext.utils import fiddle_config_io
 from weathernext.utils import rollout
+from weathernext.utils import sparse_transformer
 from weathernext.weathernext2 import fgn
+import scipy.sparse as sp_sparse
 
 LEVELS = [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 850, 925, 1000]
-CROP_LAT = slice(5.0, 35.0)
-CROP_LON = slice(105.0, 135.0)
 EARTH_RADIUS_M = 6_371_000.0
 
 STATIC_AND_CLOCK = {
@@ -253,11 +253,26 @@ def main():
     parser.add_argument("--fgn-seed", type=int, default=20240911)
     parser.add_argument("--models-to-use", default="1,2,3,4")
     parser.add_argument("--precision", choices=["bf16", "fp32", "auto"], default="bf16")
+    parser.add_argument("--tpu-block-size", type=int, default=1024)
+    parser.add_argument("--tpu-block-kv", type=int, default=512)
     parser.add_argument("--out-dir", default="/content/formal_0p25_out")
     parser.add_argument("--drive-dir", default="")
     parser.add_argument("--save-era5-scs", action="store_true")
     parser.add_argument("--drop-raw-cyclone-vars", action="store_true")
+    parser.add_argument("--storm-tag", default="yagi_2024")
+    parser.add_argument("--region-tag", default="scs")
+    parser.add_argument("--crop-lat-min", type=float, default=5.0)
+    parser.add_argument("--crop-lat-max", type=float, default=35.0)
+    parser.add_argument("--crop-lon-min", type=float, default=105.0)
+    parser.add_argument("--crop-lon-max", type=float, default=135.0)
+    parser.add_argument("--era5-start", default="")
+    parser.add_argument("--era5-end", default="")
+    parser.add_argument("--ibtracs-start", default="")
+    parser.add_argument("--ibtracs-end", default="")
     args = parser.parse_args()
+
+    crop_lat = slice(float(args.crop_lat_min), float(args.crop_lat_max))
+    crop_lon = slice(float(args.crop_lon_min), float(args.crop_lon_max))
 
     os.makedirs(args.out_dir, exist_ok=True)
     if args.drive_dir:
@@ -339,20 +354,107 @@ def main():
     if backend == "gpu":
         transformer_kwargs["attention_type"] = "triblockdiag_mha"
     elif backend == "tpu":
+        bsz_q = int(args.tpu_block_size)
+        bsz_kv = int(args.tpu_block_kv)
+        bsz_comp = min(bsz_kv, 256)
         transformer_kwargs.update({
-            "block_q": 128,
-            "block_kv": 128,
-            "block_kv_compute": 128,
-            "block_q_dkv": 128,
-            "block_kv_dkv": 128,
-            "block_kv_dkv_compute": 128,
+            "block_q": bsz_q,
+            "block_kv": bsz_kv,
+            "block_kv_compute": bsz_comp,
+            "block_q_dkv": bsz_q,
+            "block_kv_dkv": bsz_kv,
+            "block_kv_dkv_compute": bsz_comp,
         })
+        # Pre-materialize shared 41216x41216 bool mask & memoize _make_splash_mha across 24 layers
+        # (mathematically identical; reduces TPU tracing from >10 min to ~11.1 s on v6e-1).
+        _dense_mask_cache = {}
+        _OrigWeatherMeshMask = sparse_transformer.WeatherMeshMask
+
+        class _FastWeatherMeshMask(_OrigWeatherMeshMask):
+            def __init__(self, mask):
+                self._shape = mask.shape
+                if sp_sparse.issparse(mask):
+                    key = id(mask)
+                    if key not in _dense_mask_cache:
+                        t_d = time.time()
+                        _dense_mask_cache[key] = mask.toarray().astype(np.bool_, copy=False)
+                        print(
+                            f"      [mask-dense] materialized {mask.shape} bool mask once "
+                            f"({_dense_mask_cache[key].nbytes / (1024**3):.2f} GiB) in {time.time() - t_d:.2f}s",
+                            flush=True,
+                        )
+                    self.mask = _dense_mask_cache[key]
+                else:
+                    self.mask = mask
+
+            def __getitem__(self, idx) -> np.ndarray:
+                if len(idx) != 2:
+                    raise NotImplementedError(f"Unsupported slice: {idx}")
+                q_slice, kv_slice = idx
+                if not isinstance(q_slice, slice) or not isinstance(kv_slice, slice):
+                    raise NotImplementedError(f"Unsupported slice: {idx}")
+                return np.asarray(self.mask[q_slice, kv_slice], dtype=np.bool_)
+
+        sparse_transformer.WeatherMeshMask = _FastWeatherMeshMask
+
+        _orig_make_splash_mha = sparse_transformer._make_splash_mha
+        _splash_cache = {}
+
+        def _cached_make_splash_mha(
+            mask,
+            mask_type,
+            num_heads,
+            block_q=None,
+            block_kv=None,
+            block_kv_compute=None,
+            block_q_dkv=None,
+            block_kv_dkv=None,
+            block_kv_dkv_compute=None,
+            tanh_soft_cap=None,
+        ):
+            key = (
+                id(mask),
+                mask_type,
+                num_heads,
+                block_q,
+                block_kv,
+                block_kv_compute,
+                block_q_dkv,
+                block_kv_dkv,
+                block_kv_dkv_compute,
+                tanh_soft_cap,
+            )
+            if key not in _splash_cache:
+                t_m = time.time()
+                _splash_cache[key] = _orig_make_splash_mha(
+                    mask=mask,
+                    mask_type=mask_type,
+                    num_heads=num_heads,
+                    block_q=block_q,
+                    block_kv=block_kv,
+                    block_kv_compute=block_kv_compute,
+                    block_q_dkv=block_q_dkv,
+                    block_kv_dkv=block_kv_dkv,
+                    block_kv_dkv_compute=block_kv_dkv_compute,
+                    tanh_soft_cap=tanh_soft_cap,
+                )
+                print(
+                    f"      [splash-cache] built mask kernel once in {time.time() - t_m:.2f}s "
+                    f"(q={block_q}, kv={block_kv}, kv_c={block_kv_compute})",
+                    flush=True,
+                )
+            return _splash_cache[key]
+
+        sparse_transformer._make_splash_mha = _cached_make_splash_mha
+        print(f"[tpu] Enabled Splash Attention mask cache (block_q={bsz_q}, block_kv={bsz_kv}, compute={bsz_comp})", flush=True)
 
     devs = jax.devices()
     dev_limit_gb = ((devs[0].memory_stats() or {}).get("bytes_limit", 0) / (1024 ** 3)) if devs else 0.0
     wrappers = list(config.predictor_wrappers[:-1])
     use_bf16 = args.precision == "bf16" or (
-        args.precision == "auto" and backend == "gpu" and (dev_limit_gb == 0 or dev_limit_gb < 65.0)
+        args.precision == "auto"
+        and ((backend == "gpu" and (dev_limit_gb == 0 or dev_limit_gb < 65.0))
+             or (backend == "tpu" and (dev_limit_gb == 0 or dev_limit_gb < 35.0)))
     )
     if use_bf16:
         wrappers = [{"constructor": casting.Bfloat16Cast, "kwargs": {"enabled": True}}] + wrappers
@@ -398,14 +500,32 @@ def main():
     )
 
     if args.save_era5_scs:
-        era5_scs_out = os.path.join(args.out_dir, "era5_yagi_20240902_20240908_scs0p25.nc")
+        if args.era5_start and args.era5_end:
+            era5_start_ts = pd.Timestamp(args.era5_start).tz_localize(None)
+            era5_end_ts = pd.Timestamp(args.era5_end).tz_localize(None)
+        elif args.storm_tag == "yagi_2024":
+            era5_start_ts = pd.Timestamp("2024-09-02T00:00:00")
+            era5_end_ts = pd.Timestamp("2024-09-08T18:00:00")
+        else:
+            era5_start_ts = init_t0_ts - pd.Timedelta(hours=12)
+            era5_end_ts = init_t0_ts + pd.Timedelta(hours=args.lead_steps * 6 + 12)
+        era5_span = f"{era5_start_ts.strftime('%Y%m%d')}_{era5_end_ts.strftime('%Y%m%d')}"
+        era5_scs_out = os.path.join(
+            args.out_dir,
+            f"era5_{args.storm_tag.split('_')[0]}_{era5_span}_{args.region_tag}0p25.nc",
+        )
         if not os.path.exists(era5_scs_out):
-            verif_times = pd.date_range("2024-09-02T00:00:00", "2024-09-08T18:00:00", freq="6h")
+            verif_times = pd.date_range(era5_start_ts, era5_end_ts, freq="6h")
             extra_100m = ["100m_u_component_of_wind", "100m_v_component_of_wind"]
             era5_scs_vars = sorted(set(needed_vars) | {v for v in extra_100m if v in ds_era5.data_vars})
             era5_scs = (
                 ds_era5[era5_scs_vars]
-                .sel(time=verif_times, level=LEVELS, latitude=slice(35.0, 5.0), longitude=slice(105.0, 135.0))
+                .sel(
+                    time=verif_times,
+                    level=LEVELS,
+                    latitude=slice(float(args.crop_lat_max), float(args.crop_lat_min)),
+                    longitude=slice(float(args.crop_lon_min), float(args.crop_lon_max)),
+                )
                 .load()
                 .rename({"latitude": "lat", "longitude": "lon"})
                 .sortby("lat")
@@ -413,7 +533,7 @@ def main():
             )
             enc_e = {v: {"zlib": True, "complevel": 4} for v in era5_scs.data_vars}
             era5_scs.to_netcdf(era5_scs_out, engine="netcdf4", encoding=enc_e)
-            print(f"[era5] Saved 0.25° SCS benchmark {era5_scs_out} (vars={len(era5_scs_vars)})", flush=True)
+            print(f"[era5] Saved 0.25° {args.region_tag} benchmark {era5_scs_out} (vars={len(era5_scs_vars)})", flush=True)
         sync_artifact(era5_scs_out)
 
     def build_rollout_ds(init_2f: xr.Dataset) -> xr.Dataset:
@@ -503,16 +623,30 @@ def main():
         ibtracs_ds=ds_ib,
         init_time=init_np_dt,
     )
-    truth_csv = os.path.join(args.out_dir, "ibtracs_yagi_2024.csv")
+    truth_csv = os.path.join(args.out_dir, f"ibtracs_{args.storm_tag}.csv")
+    if args.ibtracs_start and args.ibtracs_end:
+        ib_start = pd.Timestamp(args.ibtracs_start)
+        ib_end = pd.Timestamp(args.ibtracs_end)
+    elif args.storm_tag == "yagi_2024":
+        ib_start = pd.Timestamp("2024-09-01")
+        ib_end = pd.Timestamp("2024-09-09")
+    else:
+        ib_start = init_t0_ts - pd.Timedelta(days=2)
+        ib_end = init_t0_ts + pd.Timedelta(days=7)
     if not os.path.exists(truth_csv):
-        yagi_df = all_storms_df[
-            (all_storms_df[cyclone_constants.VALID_TIME] >= pd.Timestamp("2024-09-01"))
-            & (all_storms_df[cyclone_constants.VALID_TIME] <= pd.Timestamp("2024-09-09"))
-            & (all_storms_df[cyclone_constants.LAT].between(5.0, 30.0))
-            & (all_storms_df[cyclone_constants.LON].between(105.0, 135.0))
+        storm_df = all_storms_df[
+            (all_storms_df[cyclone_constants.VALID_TIME] >= ib_start)
+            & (all_storms_df[cyclone_constants.VALID_TIME] <= ib_end)
+            & (all_storms_df[cyclone_constants.LAT].between(float(args.crop_lat_min), float(args.crop_lat_max)))
+            & (all_storms_df[cyclone_constants.LON].between(float(args.crop_lon_min), float(args.crop_lon_max)))
         ].copy()
-        yagi_df.to_csv(truth_csv, index=False)
+        storm_df.to_csv(truth_csv, index=False)
     sync_artifact(truth_csv)
+    if initial_storms_df is not None and len(initial_storms_df) > 0:
+        print(f"[ibtracs] Initial storms at {init_tag}: {len(initial_storms_df)} rows", flush=True)
+        print(initial_storms_df.to_string(index=False), flush=True)
+    else:
+        print(f"[ibtracs] WARNING: no initial storms found at {init_tag}!", flush=True)
     t_cfg = direct_tracker_6h_v1_config.get_config()
     tracker = t_cfg.tracker_constructor(**t_cfg.tracker_kwargs)
 
@@ -534,7 +668,7 @@ def main():
                 os.path.join(part_dir, f"{args.model}_{exp_tag}_init{init_tag}_part{model_num}.nc")
             )
             and not os.path.exists(
-                os.path.join(args.out_dir, f"{args.model}_{exp_tag}_init{init_tag}_ens{args.num_members}_scs.nc")
+                os.path.join(args.out_dir, f"{args.model}_{exp_tag}_init{init_tag}_ens{args.num_members}_{args.region_tag}.nc")
             )
         ]
         if not pending_exps:
@@ -561,6 +695,8 @@ def main():
         del ckpt
         gc.collect()
 
+        use_pmap = backend != "tpu"
+
         def run_1dev(rng, inputs, targets_template, forcings, _p=params_dev):
             if hasattr(rng, "dims") and "sample" in rng.dims:
                 rng_0 = xarray_jax.unwrap_data(rng.isel(sample=0, drop=True))
@@ -570,7 +706,7 @@ def main():
             tgt_0 = targets_template.isel(sample=0, drop=True) if "sample" in targets_template.dims else targets_template
             frc_0 = forcings.isel(sample=0, drop=True) if "sample" in forcings.dims else forcings
             out_0 = run_apply_jitted(_p, rng_0, inp_0, tgt_0, frc_0)
-            return out_0.expand_dims(sample=[0])
+            return out_0.expand_dims(sample=[0]) if use_pmap else out_0
 
         for exp_tag in pending_exps:
             eval_in = exp_inputs_only[exp_tag]
@@ -590,15 +726,18 @@ def main():
                     forcings=shared_forcings,
                     num_steps_per_chunk=1,
                     num_samples=1,
-                    pmap_devices=jax.local_devices()[:1],
+                    pmap_devices=jax.local_devices()[:1] if use_pmap else None,
                 ):
-                    step_chunks.append(chunk)
+                    # Immediately move each step off TPU/GPU HBM to host RAM to prevent 20-step accumulation
+                    step_chunks.append(chunk.as_numpy())
                 pred_m = xr.combine_by_coords(step_chunks)
                 del step_chunks
 
                 # Run direct_tracker before discarding global tensor
                 if tracker is not None and initial_storms_df is not None and len(initial_storms_df) > 0:
-                    d_trk = pred_m.isel(batch=0).sel(sample=0)
+                    d_trk = pred_m.isel(batch=0)
+                    if "sample" in d_trk.dims:
+                        d_trk = d_trk.sel(sample=0)
                     d_trk = tracker.preprocess_gridded_ds(d_trk)
                     d_trk = d_trk.expand_dims(forecast_datetime=[init_np_dt])
                     d_trk = d_trk.assign_coords(lead_time_secs=d_trk.time.astype("timedelta64[s]").astype(int))
@@ -617,11 +756,12 @@ def main():
                     part_tracks.append(df_t)
                     del d_trk
 
-                crop_ds = (
-                    pred_m.isel(batch=0, drop=True)
-                    .sel(sample=0, drop=True)
-                    .sel(lat=CROP_LAT, lon=CROP_LON)
-                )
+                crop_ds = pred_m.isel(batch=0, drop=True)
+                if "sample" in crop_ds.dims:
+                    crop_ds = crop_ds.sel(sample=0, drop=True)
+                elif "sample" in crop_ds.coords:
+                    crop_ds = crop_ds.drop_vars("sample")
+                crop_ds = crop_ds.sel(lat=crop_lat, lon=crop_lon)
                 if args.drop_raw_cyclone_vars:
                     drop_c = [v for v in crop_ds.data_vars if v.startswith("cyclone_")]
                     if drop_c:
@@ -659,7 +799,7 @@ def main():
     # 5. Merge model1..4 parts into final 32-member dataset & tracks CSV
     for exp_tag in exp_list:
         final_nc = os.path.join(
-            args.out_dir, f"{args.model}_{exp_tag}_init{init_tag}_ens{args.num_members}_scs.nc"
+            args.out_dir, f"{args.model}_{exp_tag}_init{init_tag}_ens{args.num_members}_{args.region_tag}.nc"
         )
         part_files = [
             os.path.join(part_dir, f"{args.model}_{exp_tag}_init{init_tag}_part{m_id}.nc")

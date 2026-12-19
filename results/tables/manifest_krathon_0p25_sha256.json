@@ -1,0 +1,32 @@
+{
+  "era5_krathon_20240928_20241004_wnp0p25.nc": {
+    "bytes": 93676885,
+    "mb": 89.34,
+    "sha256": "0e1626a7d38bd8f83641a567be2df4442358487c53a2b1867cd99aae69aa73dc"
+  },
+  "ibtracs_krathon_2024.csv": {
+    "bytes": 9000,
+    "mb": 0.01,
+    "sha256": "9d6d3b7194a0ecb0a7fc3aaa10dfbbed5a5db9d915da55f1a1934f206108b441"
+  },
+  "wnc_ctrl_init20240928T12Z_ens32_wnp.nc": {
+    "bytes": 2669549907,
+    "mb": 2545.88,
+    "sha256": "582f4edc3f639bb4da507d72c537a6236daa109ea10bccfdacec9a9d8e192c93"
+  },
+  "wnc_ctrl_init20240928T12Z_ens32_tracks.csv": {
+    "bytes": 596931,
+    "mb": 0.57,
+    "sha256": "42321f7e5c8a17829c115aca28ecbd410e207b214c5e45965eae4cda0101660d"
+  },
+  "wnc_ctrl_init20240930T00Z_ens32_wnp.nc": {
+    "bytes": 2666067598,
+    "mb": 2542.56,
+    "sha256": "03fd7c36d853bdd85bc12e49f4d8d8a49495ba125145bc0b69d481a6dcc0030f"
+  },
+  "wnc_ctrl_init20240930T00Z_ens32_tracks.csv": {
+    "bytes": 722838,
+    "mb": 0.69,
+    "sha256": "a8dc964d776ec35672ac440107c7aefe79ea82d6bcadc91eef195c5dce8147c2"
+  }
+}
