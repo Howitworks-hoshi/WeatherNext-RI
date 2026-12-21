@@ -14,7 +14,8 @@
 - [x] **阶段 2 & 3：正式 $0.25^\circ$、$M=32$ 集合预报、水汽/风切变梯度反事实干预及跨模型截止年份消融**：已完成全部 8 组集合（`wnc_<2024` 三组起报 `0902T12Z`/`0903T00Z`/`0903T12Z` 控制组、`0903T00Z` 配对 `dry20`、`shear5` 与强切变梯度 `shear10`，同截止年份 `wnc_<2025` `0903T00Z` 控制组 `wnc25_ctrl`，以及 `wn2_<2025` `0903T00Z` 同种子跨模型对照，合计 `256` 成员、`5,120` 积分步）与南海 0.25° `ERA5` 基准切片（含原生 `100m` 风场），全部 8 份 `*_tracks.csv`、`ibtracs_yagi_2024.csv` 与 `manifest_0p25_sha256.json` 已落盘至本地 `results/tables/`。
 - [x] **阶段 4A：全量三维动力诊断、统计检验与论文级出图**：通过 [extract_3d_diagnostics.py](../scripts/local/extract_3d_diagnostics.py)、[run_statistical_analysis.py](../scripts/local/run_statistical_analysis.py) 与 [plot_all_figures.py](../scripts/local/plot_all_figures.py) 完成全量 8 组集合 + ERA5 提取、四阶段统计/因果检验及 `fig1` 至 `fig6` 全部 6 套 PNG/PDF 图件制作，综合定量报告已整理至 [docs/stage4_analysis_report.md](stage4_analysis_report.md)。
 - [x] **阶段 4A+：2024 台风“山陀儿”（Krathon, `2024270N24128`）样本外压力测试**：在 GCP `asia-northeast1-b` 独占 `TPU v6e-1` 上跑完 `2024-09-28 12Z` 与 `2024-09-30 00Z` 两组严格样本外 `WNC <2024`（`M=32`、`120 h`、`8–38°N, 108–138°E`），提取深层引导气流与 500 hPa 鞍型场诊断，输出 `fig7`/`fig8` 及 [docs/krathon_stress_test_report.md](krathon_stress_test_report.md)。
-- [ ] **阶段 4B：文献精读笔记补齐（$\ge 15$ 篇）与最终课程报告/汇报 PPT 排版定稿**。
+- [x] **阶段 4B（文献部分）：文献精读笔记补齐与核验（26 篇）**：已完成并审查修正 25 篇中英文核心文献/专著及 1 项 IEC 61400-1:2019 国际标准卡片（覆盖摩羯 RI 机理、山陀儿引导气流/冷尾流/SSR 口径、AI 气象大模型与物理审计、地球系统因果推断及近海风电交叉），汇总于 [docs/literature_notes/README.md](literature_notes/README.md) 与 [docs/literature_notes/00_INDEX.md](literature_notes/00_INDEX.md)。
+- [ ] **阶段 4C：综述正文整合与最终课程报告/汇报 PPT 排版定稿**。
 
 ---
 
