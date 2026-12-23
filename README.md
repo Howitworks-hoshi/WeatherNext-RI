@@ -98,4 +98,13 @@ mamba env create -f environment.yml
 mamba activate weathernext-ri
 ```
 
+---
+
+## 六、 开源协议与第三方资料许可说明
+
+- **原创代码与文档图表**：本仓库原创的球面动力学诊断算子、初值反事实干预算子、统计检验与绘图脚本采用 **[MIT License](LICENSE)** 协议开源；项目分析报告、文献整理文档及自制统计图件采用 **CC BY 4.0**（署名共享）许可。
+- **上游气象大模型**：实验所调用的 `WeatherNext Cyclones` 与 `WeatherNext 2` 代码及预训练模型参数遵循 Google DeepMind [weathernext](https://github.com/google-deepmind/weathernext) 官方仓库许可条款（本仓库不打包或二次分发上游预训练权重文件）。
+- **气象再分析与观测资料**：`ARCO-ERA5` 再分析资料遵循欧洲中期天气预报中心哥白尼气候变化服务（Copernicus C3S）开放数据许可；热带气旋最佳路径数据遵循美国国家海洋和大气管理局 `NOAA NCEI IBTrACS v04r01` 公开数据使用规范。
+
+
 
