@@ -1,0 +1,80 @@
+# 2024年第18号超强台风“山陀儿”（Krathon）样本外压力测试实验配置
+# 科学定位：与“摩羯”（Yagi, 2411，稳定副高引导直线西行）构成强对比，检验 WeatherNext Cyclones (<2024)
+# 在弱引导鞍型场停滞、罕见 90° 急转向登陆台湾西岸（高雄）以及巴士海峡急剧增强/登陆前意外衰减等传统数值模式高误差场景下的表现。
+
+experiment:
+  name: "krathon_2024_stress_test"
+  case_tag: "krathon_2024"
+  storm_id_cma: "2418"
+  storm_name: "Krathon (山陀儿)"
+  init_times_utc:
+    - "2024-09-28T12:00:00Z"  # RI 启动前（45 kt）及早期路径分岔关键期，120h 覆盖完整 RI + 停滞转向 + 10-03 06Z 登陆
+    - "2024-09-30T00:00:00Z"  # 接近峰值强度（120 kt）进入巴士海峡/台湾西南近海，聚焦弱引导停滞、90° 急转向与登陆前衰减
+  lead_time_hours: 120
+  dt_hours: 6
+  ensemble_size: 32
+  fgn_base_seed: 20240928
+
+models:
+  primary:
+    id: "weathernext_cyclones"
+    cutoff: "<2024"
+    role: "严格样本外主力模型：测试其在传统 NWP 路径/强度预报困难个例中的 32 成员集合离散度、转向捕获与 RI/衰减信号"
+    run_interventions: false
+
+domain_crop:
+  region_tag: "wnp"
+  lat_min: 8.0
+  lat_max: 38.0
+  lon_min: 108.0
+  lon_max: 138.0
+
+era5_benchmark:
+  start_utc: "2024-09-28T00:00:00Z"
+  end_utc: "2024-10-04T18:00:00Z"
+
+ibtracs_window:
+  start_utc: "2024-09-26T00:00:00Z"
+  end_utc: "2024-10-05T18:00:00Z"
+
+levels_hpa:
+  - 1000
+  - 925
+  - 850
+  - 700
+  - 600
+  - 500
+  - 400
+  - 300
+  - 250
+  - 200
+  - 150
+  - 100
+  - 50
+
+ri_criteria:
+  delta_vmax_24h_ms: 15.43
+  delta_mslp_24h_hpa: -20.0
+  inner_core_radius_km: 200.0
+  env_shear_annulus_km: [200.0, 800.0]
+
+offshore_wind_sites:
+  # 台湾海峡及西南近海海上风电代表点位
+  kaohsiung_offshore:
+    label: "高雄外海近岸点"
+    lat: 22.55
+    lon: 120.15
+    cut_out_wind_ms: 25.0
+    extreme_design_wind_ms: 50.0
+  yunlin_offshore:
+    label: "台湾云林离岸风电场"
+    lat: 23.65
+    lon: 120.05
+    cut_out_wind_ms: 25.0
+    extreme_design_wind_ms: 50.0
+  changhua_offshore:
+    label: "台湾彰化离岸风电走廊"
+    lat: 24.05
+    lon: 120.15
+    cut_out_wind_ms: 25.0
+    extreme_design_wind_ms: 50.0
